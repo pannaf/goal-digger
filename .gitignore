@@ -1,0 +1,40 @@
+# ── macOS ──
+.DS_Store
+
+# ── Local tooling / editor ──
+.claude/
+*.xcuserstate
+DerivedData/
+
+# ── Python ──
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# ── Model base weights (downloadable from Ultralytics) ──
+*.pt
+
+# ── Training outputs: checkpoints are 100s of MB each ──
+training/runs/
+
+# ── Datasets & labeled frames ──
+# Large, and much of the source footage is broadcast (NCAA/ESPN/Hudl) that
+# must NOT be redistributed. Labels (JSON) are kept; the images are not.
+training/label_wp/*.jpg
+training/label_wp/*.png
+training/yolo_ds*/
+training/combined/
+training/label/
+training/run1/
+training/test_wp/
+
+# ── Raw video footage (large + copyright) ──
+*.mp4
+*.webm
+*.mov
+*.MOV
+
+# ── Xcode project is generated from project.yml via `xcodegen generate` ──
+ios/GoalDigger.xcodeproj/
+ios/build/

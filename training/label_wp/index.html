@@ -1,0 +1,167 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>goal-digger labeler (ball · player · cage)</title>
+<style>
+  body { margin:0; font-family:-apple-system,system-ui,sans-serif; background:#1a1a1a; color:#eee; }
+  #bar { position:fixed; top:0; left:0; right:0; padding:8px 12px; background:#111;
+         display:flex; gap:10px; align-items:center; z-index:10; font-size:14px; flex-wrap:wrap; }
+  #stage { padding-top:46px; display:flex; justify-content:center; }
+  canvas { max-height:calc(100vh - 56px); cursor:crosshair; touch-action:none; }
+  button { background:#333; color:#eee; border:1px solid #555; border-radius:6px;
+           padding:6px 10px; cursor:pointer; font-size:13px; }
+  button:hover { background:#444; } button.active { outline:2px solid #fff; }
+  #save { background:#2e7d32; border-color:#2e7d32; }
+  #rev { background:#1565c0; border-color:#1565c0; }
+  .hint { color:#888; font-size:12px; }
+  .ball { color:#00e676; } .player { color:#ff2d95; } .cage { color:#ff9100; }
+  #badge { padding:3px 8px; border-radius:6px; font-weight:700; font-size:12px; }
+  .reviewed { background:#1b5e20; color:#b9f6ca; } .auto { background:#5d4037; color:#ffd54f; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <span><b id="idx">0</b>/<span id="total">0</span></span>
+  <span id="badge">—</span>
+  <span>draw:
+    <button id="bBall" onclick="setClass('ball')">Ball 1</button>
+    <button id="bPlayer" onclick="setClass('player')">Player 2</button>
+    <button id="bCage" onclick="setClass('cage')">Cage 3</button>
+  </span>
+  <span class="hint"><span class="ball" id="hb">0</span>/<span class="player" id="hp">0</span>/<span class="cage" id="hc">0</span></span>
+  <button onclick="prev()">◀</button><button onclick="next()">▶</button>
+  <button onclick="clearFrame()">Clear C</button>
+  <button onclick="toggleHandles()" id="bH">Hide ✕ H</button>
+  <button id="rev" onclick="markReviewed()">Reviewed ✓ (R)</button>
+  <button onclick="nextUnreviewed()">Next to review (Space)</button>
+  <span class="hint">reviewed <b id="revcount">0</b>/<span id="total2">0</span></span>
+  <button id="save" onclick="save(true)">Save</button>
+</div>
+<div id="stage"><canvas id="c"></canvas></div>
+
+<script>
+let manifest = [], i = 0, boxes = {}, review = {}, img = new Image();
+let selected = -1, cursor = null, drag = null, currentClass = 'ball', showHandles = true;
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+const LS = 'gd_labels_v9_' + location.pathname;
+const COLOR = { ball:'#00e676', player:'#ff2d95', cage:'#ff9100' };
+
+init();
+async function init() {
+  boxes = JSON.parse(localStorage.getItem(LS) || 'null');
+  manifest = await (await fetch('manifest.json?t='+Date.now())).json();
+  review = await (await fetch('review_status.json?t='+Date.now()).catch(()=>({json:()=>({})}))).json().catch(()=>({}));
+  document.getElementById('total').textContent = manifest.length;
+  document.getElementById('total2').textContent = manifest.length;
+  if (!boxes) boxes = await seed();
+  setClass('ball'); load();
+}
+async function seed() {
+  const out = {};
+  try {
+    const anns = await (await fetch('annotations.json?t='+Date.now())).json();
+    for (const a of anns) out[a.image] = a.annotations.map(an => {
+      const o = an.coordinates;
+      return { x:o.x-o.width/2, y:o.y-o.height/2, w:o.width, h:o.height, label:an.label };
+    });
+  } catch(e){}
+  return out;
+}
+
+function curList(){ return boxes[manifest[i].image] || (boxes[manifest[i].image]=[]); }
+function handleR(){ return Math.max(11, c.width/70); }
+
+function load() {
+  selected = -1;
+  document.getElementById('idx').textContent = i+1;
+  const st = review[manifest[i].image] || 'auto';
+  const badge = document.getElementById('badge');
+  badge.textContent = st === 'reviewed' ? 'REVIEWED' : 'NEEDS REVIEW';
+  badge.className = st === 'reviewed' ? 'reviewed' : 'auto';
+  img.onload = () => { c.width = img.naturalWidth; c.height = img.naturalHeight; draw(); };
+  img.src = manifest[i].image + '?t=' + i;
+  updateCounts();
+}
+
+function draw(temp) {
+  ctx.drawImage(img, 0, 0);
+  const lw = Math.max(2.5, c.width/450);
+  (boxes[manifest[i].image]||[]).forEach((b,idx)=>{
+    ctx.strokeStyle = idx===selected ? '#ffd54f' : (COLOR[b.label]||'#fff');
+    ctx.lineWidth = idx===selected ? lw*1.8 : lw;
+    ctx.strokeRect(b.x,b.y,b.w,b.h);
+    if (showHandles) {
+      const r = handleR();
+      ctx.beginPath(); ctx.arc(b.x+b.w,b.y,r,0,7); ctx.fillStyle='#e53935'; ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=Math.max(2,r/6); ctx.beginPath();
+      ctx.moveTo(b.x+b.w-r*0.45,b.y-r*0.45); ctx.lineTo(b.x+b.w+r*0.45,b.y+r*0.45);
+      ctx.moveTo(b.x+b.w+r*0.45,b.y-r*0.45); ctx.lineTo(b.x+b.w-r*0.45,b.y+r*0.45); ctx.stroke();
+    }
+  });
+  if (temp){ ctx.strokeStyle=COLOR[currentClass]; ctx.lineWidth=lw; ctx.strokeRect(temp.x,temp.y,temp.w,temp.h); }
+  if (cursor) for (const [col,w] of [['rgba(0,0,0,0.65)',Math.max(4,c.width/380)],['#00e5ff',Math.max(1.5,c.width/1100)]]){
+    ctx.strokeStyle=col; ctx.lineWidth=w; ctx.beginPath();
+    ctx.moveTo(cursor.x,0); ctx.lineTo(cursor.x,c.height); ctx.moveTo(0,cursor.y); ctx.lineTo(c.width,cursor.y); ctx.stroke();
+  }
+}
+
+function toNat(e){ const r=c.getBoundingClientRect();
+  return { x:(e.clientX-r.left)*(c.width/r.width), y:(e.clientY-r.top)*(c.height/r.height) }; }
+function hitHandle(p){ const l=boxes[manifest[i].image]||[],r=handleR();
+  for(let k=l.length-1;k>=0;k--) if(Math.hypot(p.x-(l[k].x+l[k].w),p.y-l[k].y)<=r) return k; return -1; }
+function hitBox(p){ const l=boxes[manifest[i].image]||[];
+  for(let k=l.length-1;k>=0;k--){const b=l[k]; if(p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h) return k;} return -1; }
+
+c.addEventListener('pointerdown',e=>{ const p=toNat(e);
+  if(showHandles){ const h=hitHandle(p); if(h>=0){ curList().splice(h,1); selected=-1; touched(); return; } }
+  drag=p; });
+c.addEventListener('pointermove',e=>{ cursor=toNat(e);
+  const t=drag?{x:Math.min(drag.x,cursor.x),y:Math.min(drag.y,cursor.y),w:Math.abs(cursor.x-drag.x),h:Math.abs(cursor.y-drag.y)}:null; draw(t); });
+c.addEventListener('pointerleave',()=>{cursor=null;draw();});
+c.addEventListener('pointerup',e=>{ if(!drag)return; const p=toNat(e);
+  const dx=Math.abs(p.x-drag.x),dy=Math.abs(p.y-drag.y);
+  if(dx<6&&dy<6){ selected=hitBox(p); } else { curList().push({x:Math.min(drag.x,p.x),y:Math.min(drag.y,p.y),w:dx,h:dy,label:currentClass}); selected=curList().length-1; touched(); }
+  drag=null; draw(); updateCounts(); });
+
+function setClass(cls){ currentClass=cls; ['ball','player','cage'].forEach(x=>
+  document.getElementById('b'+x[0].toUpperCase()+x.slice(1)).classList.toggle('active',x===cls));
+  if(selected>=0){ curList()[selected].label=cls; touched(); draw(); updateCounts(); } }
+function clearFrame(){ boxes[manifest[i].image]=[]; selected=-1; touched(); draw(); updateCounts(); }
+function next(){ if(i<manifest.length-1){i++;load();} }
+function prev(){ if(i>0){i--;load();} }
+function nextUnreviewed(){ for(let j=1;j<=manifest.length;j++){ const k=(i+j)%manifest.length;
+  if((review[manifest[k].image]||'auto')!=='reviewed'){ i=k; load(); return; } } }
+
+function updateCounts(){ const l=boxes[manifest[i].image]||[];
+  document.getElementById('hb').textContent=l.filter(b=>b.label==='ball').length;
+  document.getElementById('hp').textContent=l.filter(b=>b.label==='player').length;
+  document.getElementById('hc').textContent=l.filter(b=>b.label==='cage').length;
+  document.getElementById('revcount').textContent=Object.values(review).filter(v=>v==='reviewed').length; }
+
+// Any edit marks the frame reviewed.
+function touched(){ markReviewed(false); persist(); }
+function markReviewed(advance=true){ review[manifest[i].image]='reviewed'; saveReview();
+  const b=document.getElementById('badge'); b.textContent='REVIEWED'; b.className='reviewed'; updateCounts();
+  if(advance) nextUnreviewed(); }
+
+function persist(){ localStorage.setItem(LS,JSON.stringify(boxes)); save(false); }
+function buildCreateML(){ return Object.entries(boxes).filter(([_,a])=>a&&a.length).map(([image,a])=>({
+  image, annotations:a.map(b=>({label:b.label,coordinates:{x:b.x+b.w/2,y:b.y+b.h/2,width:b.w,height:b.h}})) })); }
+function save(alertIt){ fetch('/save',{method:'POST',body:JSON.stringify(buildCreateML())}).then(()=>{if(alertIt)alert('Saved');}).catch(()=>{}); }
+function saveReview(){ fetch('/review',{method:'POST',body:JSON.stringify(review)}).catch(()=>{}); }
+function toggleHandles(){ showHandles=!showHandles; document.getElementById('bH').textContent=showHandles?'Hide ✕ H':'Show ✕ H'; draw(); }
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='1')setClass('ball'); else if(e.key==='2')setClass('player'); else if(e.key==='3')setClass('cage');
+  else if(e.key==='ArrowRight')next(); else if(e.key==='ArrowLeft')prev();
+  else if(e.key===' '){e.preventDefault();nextUnreviewed();}
+  else if(e.key.toLowerCase()==='r')markReviewed();
+  else if(e.key.toLowerCase()==='c')clearFrame();
+  else if(e.key.toLowerCase()==='h')toggleHandles();
+  else if(e.key==='Backspace'||e.key.toLowerCase()==='d'){ e.preventDefault();
+    if(selected>=0){ curList().splice(selected,1); selected=-1; touched(); draw(); updateCounts(); } }
+});
+</script>
+</body>
+</html>

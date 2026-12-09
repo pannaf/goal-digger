@@ -1,0 +1,128 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>goal-digger labeler</title>
+<style>
+  body { margin:0; font-family:-apple-system,system-ui,sans-serif; background:#1a1a1a; color:#eee; }
+  #bar { position:fixed; top:0; left:0; right:0; padding:8px 12px; background:#111;
+         display:flex; gap:16px; align-items:center; z-index:10; font-size:14px; }
+  #bar b { color:#4fc3f7; }
+  #stage { padding-top:48px; display:flex; justify-content:center; }
+  canvas { max-height:calc(100vh - 60px); cursor:crosshair; touch-action:none; }
+  button { background:#333; color:#eee; border:1px solid #555; border-radius:6px;
+           padding:6px 12px; cursor:pointer; font-size:13px; }
+  button:hover { background:#444; }
+  #save { background:#2e7d32; border-color:#2e7d32; }
+  .hint { color:#888; font-size:12px; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <span><b id="idx">0</b>/<span id="total">0</span></span>
+  <span id="name" class="hint"></span>
+  <span>labeled: <b id="count">0</b></span>
+  <button onclick="prev()">◀ Prev (P)</button>
+  <button onclick="next()">Next (N) ▶</button>
+  <button onclick="clearBox()">Delete box (⌫)</button>
+  <button id="save" onclick="exportJSON()">Save annotations.json</button>
+  <span class="hint">drag to draw a box around the ball · arrows/N/P to move · auto-saves</span>
+</div>
+<div id="stage"><canvas id="c"></canvas></div>
+
+<script>
+let manifest = [], i = 0, boxes = {}, img = new Image();
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+const LS = 'gd_labels_v1';
+
+boxes = JSON.parse(localStorage.getItem(LS) || '{}');
+
+fetch('manifest.json').then(r => r.json()).then(m => {
+  manifest = m;
+  document.getElementById('total').textContent = m.length;
+  load();
+});
+
+function load() {
+  const item = manifest[i];
+  document.getElementById('idx').textContent = i + 1;
+  document.getElementById('name').textContent = item.image;
+  img.onload = () => { c.width = img.naturalWidth; c.height = img.naturalHeight; draw(); };
+  img.src = item.image + '?t=' + i;
+  updateCount();
+}
+
+let cursor = null;
+
+function draw(temp) {
+  ctx.drawImage(img, 0, 0);
+  const lw = Math.max(3, c.width/300);
+  const b = boxes[manifest[i].image];
+  if (b) { ctx.strokeStyle = '#00e676'; ctx.lineWidth = lw; ctx.strokeRect(b.x, b.y, b.w, b.h); }
+  if (temp) { ctx.strokeStyle = '#00e676'; ctx.lineWidth = lw; ctx.strokeRect(temp.x, temp.y, temp.w, temp.h); }
+  if (cursor) {   // full-canvas crosshair at the cursor
+    ctx.strokeStyle = 'rgba(79,195,247,0.8)';
+    ctx.lineWidth = Math.max(1, c.width/1000);
+    ctx.beginPath();
+    ctx.moveTo(cursor.x, 0); ctx.lineTo(cursor.x, c.height);
+    ctx.moveTo(0, cursor.y); ctx.lineTo(c.width, cursor.y);
+    ctx.stroke();
+  }
+}
+
+function toNat(e) {
+  const r = c.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * (c.width / r.width),
+           y: (e.clientY - r.top) * (c.height / r.height) };
+}
+
+let drag = null;
+c.addEventListener('pointerdown', e => { drag = toNat(e); });
+c.addEventListener('pointermove', e => {
+  cursor = toNat(e);
+  const temp = drag ? { x: drag.x, y: drag.y, w: cursor.x - drag.x, h: cursor.y - drag.y } : null;
+  draw(temp);
+});
+c.addEventListener('pointerleave', () => { cursor = null; draw(); });
+c.addEventListener('pointerup', e => {
+  if (!drag) return;
+  const p = toNat(e);
+  const x = Math.min(drag.x, p.x), y = Math.min(drag.y, p.y);
+  const w = Math.abs(p.x - drag.x), h = Math.abs(p.y - drag.y);
+  drag = null;
+  if (w > 5 && h > 5) { boxes[manifest[i].image] = { x, y, w, h }; persist(); updateCount(); }
+  draw();
+});
+
+function clearBox() { delete boxes[manifest[i].image]; persist(); draw(); updateCount(); }
+function next() { if (i < manifest.length - 1) { i++; load(); } }
+function prev() { if (i > 0) { i--; load(); } }
+function updateCount() { document.getElementById('count').textContent = Object.keys(boxes).length; }
+
+function persist() {
+  localStorage.setItem(LS, JSON.stringify(boxes));
+  // Also push to disk (Create ML format) so progress is never lost.
+  fetch('/save', { method: 'POST', body: JSON.stringify(buildCreateML()) }).catch(()=>{});
+}
+
+function buildCreateML() {
+  return Object.entries(boxes).map(([image, b]) => ({
+    image,
+    annotations: [{ label: 'ball',
+      coordinates: { x: b.x + b.w/2, y: b.y + b.h/2, width: b.w, height: b.h } }]
+  }));
+}
+
+function exportJSON() {
+  persist();
+  alert('Saved ' + Object.keys(boxes).length + ' labels to annotations.json');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'n') next();
+  else if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'p') prev();
+  else if (e.key === 'Backspace' || e.key.toLowerCase() === 'd') { e.preventDefault(); clearBox(); }
+});
+</script>
+</body>
+</html>
