@@ -31,7 +31,9 @@ It has two halves that talk over a local WiFi network:
 ios/                        iOS app (SwiftUI). Generated with XcodeGen.
   GoalDigger/               app source (detector, tracking, clip recorder, UI)
   model/BallNet.mlpackage   the trained 3-class Core ML model (ready to use)
-esp32_aimserver/            ESP32 sketch: WiFi AP + HTTP aim server + servo
+esp32_aimserver/            the rig firmware: WiFi AP + HTTP aim server + servo
+esp32_smoketest/ servotest/ wifiscan/ ...   tiny bring-up test sketches
+HARDWARE.md                 ← wiring + step-by-step hardware bring-up
 training/                   how the model was made (scripts + labeler + notes)
   TRAINING.md               ← start here for the model
   results/training_curves.svg
@@ -60,9 +62,12 @@ Configuration entitlement, i.e. a paid Apple account). Without the rig, it still
 detects, records, and shows stats — it just has nothing to steer.
 
 ### The ESP32 rig
-Flash `esp32_aimserver/esp32_aimserver.ino` with the Arduino IDE / arduino-cli
-(needs the `ESP32Servo` library). Servo signal on **GPIO4**. On boot it brings up
-a WiFi AP named `goal-digger` and an HTTP server the app aims at.
+An ESP32-WROOM pans the phone with a servo. **[HARDWARE.md](HARDWARE.md)** walks
+through it layer by layer — the `esp32_*` folders are tiny test sketches that each
+answer one question (is the board alive? does the servo move? does WiFi work?)
+before you flash the full `esp32_aimserver` firmware. Servo signal on **GPIO4**;
+on boot the firmware brings up a `goal-digger` WiFi AP + an HTTP server the app
+aims at.
 
 ## How the detection → action loop works
 
