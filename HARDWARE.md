@@ -13,9 +13,7 @@ exactly which layer broke.
   also have metal gears. I used an MG996R.
 - **External 5V supply** for the servo (a MG996R can spike past what USB gives —
   don't power it from the ESP32's 5V pin)
-- **Jumper wires.** Dupont jumpers are fine for breadboard pins, but they're a bit
-  brittle for **screw terminals** (those are really meant for braided/solid gauge
-  wire) — if you're screwing Dupont ends down, do it gently so they don't snap.
+- **Jumper wires** to connect the servo to the ESP32.
 - A **pan bracket** to hold the servo, and a phone holder on the horn — see below.
 
 ### Mounting the phone
