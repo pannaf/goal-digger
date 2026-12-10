@@ -8,10 +8,24 @@ exactly which layer broke.
 ## What you need
 
 - **ESP32-WROOM** dev board + USB cable
-- **Servo** — SG90 (light) or MG996R (stronger, recommended for a phone)
+- **Servo — use an MG996R** (metal gears, strong). A micro servo like an SG90 or
+  MG90S is likely **too weak to hold a phone's weight** steady, even though they
+  also have metal gears. I used an MG996R.
 - **External 5V supply** for the servo (a MG996R can spike past what USB gives —
   don't power it from the ESP32's 5V pin)
-- A few jumper wires, and a cradle/mount to hold the phone on the servo horn
+- **Jumper wires.** Dupont jumpers are fine for breadboard pins, but they're a bit
+  brittle for **screw terminals** (those are really meant for braided/solid gauge
+  wire) — if you're screwing Dupont ends down, do it gently so they don't snap.
+- A **pan bracket** to hold the servo, and a phone holder on the horn — see below.
+
+### Mounting the phone
+
+You need something to (a) seat the servo and (b) attach a phone holder to the
+servo horn. I used [this pan/tilt servo bracket](https://www.amazon.com/Servo-Mount-Bracket-MG996R-Steering/dp/B07PQ12TXS),
+cannibalized from an old [HackerBox 0024 "Vision Quest" kit](https://www.instructables.com/HackerBox-0024-Vision-Quest/).
+Honest caveat: I can't fully vouch for it as a *phone* mount — I haven't stress-tested
+how well a phone holder attaches to it — but it fits the MG996R well and has lots
+of holes for mounting options. Treat it as a starting point, not a recommendation.
 
 ## Wiring the servo
 
