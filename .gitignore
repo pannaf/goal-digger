@@ -23,6 +23,8 @@ training/runs/
 # must NOT be redistributed. Labels (JSON) are kept; the images are not.
 training/label_wp/*.jpg
 training/label_wp/*.png
+training/label_wp/*.json
+training/results/_preview.html
 training/yolo_ds*/
 training/combined/
 training/label/

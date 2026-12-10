@@ -1,47 +1,82 @@
-# Training a custom ball detector
+# Training the detector
 
-Goal: a Core ML object detector that finds your water-polo ball by shape+texture
-(robust to lighting/background), replacing the brittle color detector.
+The app runs a **YOLO11m** object detector exported to Core ML. It finds three
+classes in a water-polo pool: **ball**, **player** (cap/head), and **cage** (goal).
 
-## 1. Shoot the video (you)
-1–2 min, landscape. Dataset quality = model quality, so **vary everything**:
-- **Backgrounds**: not just the wooden table — floor, wall, grass, held in hand.
-- **Distance/scale**: close-up to far away.
-- **Angles**: different sides of the ball, high/low.
-- **Lighting**: bright, dim, shadowed.
-- **Motion**: roll and throw it (some motion blur is good — that's what a throw looks like).
+## Results
 
-AirDrop it to this Mac and note the path (e.g. `~/Downloads/ball.mov`).
+Trained with [Ultralytics](https://docs.ultralytics.com/) from COCO-pretrained
+weights on Apple Silicon (MPS). Stopped at convergence (~epoch 62 of a 300-epoch
+budget; validation mAP had plateaued for ~30 epochs).
 
-## 2. Auto-label (me — one command)
+**Dataset:** 1,678 hand-reviewed frames from **9 games** — 8 broadcast games
+(NCAA / high-school footage) plus one game from my home pool — and 8 phone
+screenshots of my pool. Split **per-video** (a contiguous time-tail of each game
+held out for validation) so near-duplicate adjacent frames don't leak across
+train/val.
+
+**Validation performance** (238 held-out frames):
+
+| class  | precision | recall | mAP@50 | mAP@50-95 |
+|--------|:---------:|:------:|:------:|:---------:|
+| all    |   0.963   | 0.932  | 0.971  |   0.822   |
+| ball   |   0.941   | 0.905  | 0.958  |   0.747   |
+| player |   0.966   | 0.931  | 0.970  |   0.822   |
+| cage   | **0.982** |**0.961**|**0.985**| **0.896** |
+
+Ball is the hardest class (small, fast, splashy, looks like a white cap). Cage and
+player are strong.
+
+![training curves](results/training_curves.svg)
+
+*Left: training losses. Right: validation mAP climbing to the plateau (note the
+early volatility before ~epoch 20 — normal while the LR warms up).*
+
+## The pipeline
+
+Set up a venv once:
+
+```sh
+python3 -m venv ~/gdtrain && source ~/gdtrain/bin/activate
+pip install ultralytics   # pulls torch, opencv, etc.
 ```
-/tmp/gdtrain/bin/python autolabel.py ~/Downloads/ball.mov --out run1 --fps 3
+
+### 1. Extract frames + auto-label
+Sample frames from a video and pre-label them with the current model (so you're
+*correcting* labels, not drawing from scratch). Appends to the labeling set as
+NEEDS-REVIEW:
+
+```sh
+python extract_autolabel.py label_wp --count 150 --model path/to/best.pt game.mp4
 ```
-Produces `run1/dataset/` (images + annotations.json) and `run1/previews/`
-(frames with the auto-detected box drawn).
 
-## 3. Spot-check (you — fast)
-Open `run1/previews/` in Finder, Quick Look through them, and **delete any where
-the green box is wrong** (off the ball, too big, on the table). Keep the good ones.
+### 2. Review in the browser
+Serve the labeling tool and fix the auto-labels by hand — this human pass is what
+makes the data good (never train on raw pseudo-labels):
 
-## 4. Finalize (me)
+```sh
+python label_server.py label_wp      # open http://localhost:8000
 ```
-/tmp/gdtrain/bin/python finalize.py --out run1
+Keys: `1/2/3` = ball/player/cage, drag to draw, `R` = mark reviewed, `Space` =
+next unreviewed. (`relabel_unreviewed.py` re-labels only the unreviewed frames
+with a newer model between rounds.)
+
+### 3. Convert to a YOLO dataset
+```sh
+python convert_yolo.py label_wp yolo_ds
 ```
-Rebuilds the dataset to only the frames you kept.
 
-## 5. Train in Create ML (you — mostly hands-off)
-1. **Xcode ▸ Open Developer Tool ▸ Create ML**.
-2. **New Document ▸ Object Detection**.
-3. Drag `run1/dataset/` onto **Training Data**.
-4. Click **Train** (~20–40 min on your Mac). Watch the preview tab test images.
-5. **Output tab ▸ export** the `.mlmodel` (drag it to Finder, e.g. `BallDetector.mlmodel`).
+### 4. Train
+```sh
+yolo detect train data=yolo_ds/data.yaml model=yolo11m.pt \
+     epochs=300 patience=50 imgsz=640 batch=16 device=mps
+```
 
-## 6. Swap into the app (me)
-Hand me the exported `.mlmodel` and I'll wire it back into a Vision pipeline
-(replacing the color detector) and rebuild. We've done this swap before.
+### 5. Export to Core ML (Vision-compatible, NMS baked in)
+```sh
+yolo export model=runs/detect/train/weights/best.pt format=coreml nms=True imgsz=640
+```
+Then drop `best.mlpackage` into the app as `ios/model/BallNet.mlpackage`.
 
-## If the auto-labels are mostly bad
-The color thresholds in `autolabel.py` (YELLOW/RED HSV ranges) may need tuning for
-your lighting. Tell me "lots skipped" or "boxes off" and I'll adjust them and
-re-run step 2 — the review step is exactly how we catch this.
+> Note: Core ML NMS export needs torch 2.7 (torch 2.15 errors on the cast). The
+> deployed model lives in the repo; checkpoints and datasets are gitignored.
