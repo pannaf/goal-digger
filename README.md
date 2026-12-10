@@ -90,5 +90,11 @@ footage is broadcast and not mine to redistribute.)
 
 ## License
 
-No license yet — all rights reserved until one is added. Want to use the model or
-code? Open an issue.
+[MIT](LICENSE) © 2026 Panna Felsen — use the code and model freely, just keep the
+notice.
+
+Caveat on the model: `BallNet.mlpackage` was trained partly on third-party
+broadcast footage (NCAA/high-school game video) that I don't own. The MIT license
+covers *this project's* code and the trained weights as provided; it doesn't grant
+any rights to that underlying footage. The model is provided **as-is**, for
+research/hobby use — no warranty.
