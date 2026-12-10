@@ -47,6 +47,11 @@ cross-check your board's silkscreen.*
 The common ground is the part people miss: the ESP32 and the servo supply must
 share ground or the signal has no reference and the servo twitches or ignores you.
 
+My breadboard wiring — the servo leads come in on the right (jumpered to the
+board), USB for power/flashing up top:
+
+![breadboard wiring close-up](docs/wiring-closeup.jpg)
+
 ## Toolchain
 
 Arduino IDE (or `arduino-cli`) with **ESP32 board support** and the **ESP32Servo**
@@ -92,6 +97,15 @@ Test it without the app: from any phone/laptop, join the `goal-digger` network,
 then open `http://192.168.4.1/aim?angle=120` in a browser — the servo should jump
 to 120°. Try a few angles. Once that works, the iPhone app (which joins this AP
 automatically and posts angles as it tracks the ball) will drive it the same way.
+
+## My bench setup
+
+Here's the whole thing on the bench during the hackathon — ESP32 on the breadboard
+(left), the phone running the app and recording (center), laptop for flashing/logs.
+It's a scrappy test rig, not the final poolside mount, but it's enough to prove the
+detect → aim → record loop end to end.
+
+![hackathon bench setup](docs/rig-bench-setup.jpg)
 
 ## Troubleshooting
 
