@@ -25,11 +25,22 @@ Honest caveat: I can't fully vouch for it as a *phone* mount — I haven't stres
 how well a phone holder attaches to it — but it fits the MG996R well and has lots
 of holes for mounting options. Treat it as a starting point, not a recommendation.
 
+## Board reference
+
+[ESP32-WROOM-32 datasheet (PDF)](https://cdn-shop.adafruit.com/product-files/3320/3320_module_datasheet.pdf).
+Pinout for a common ESP32-WROOM-32 devkit — find **GPIO4** on the lower-right for
+the servo signal:
+
+![ESP32-WROOM-32 devkit pinout](docs/esp32-wroom-pinout.jpeg)
+
+*Community pinout reference. Exact pin positions/labels vary by board revision —
+cross-check your board's silkscreen.*
+
 ## Wiring the servo
 
 | Servo wire | Connect to |
 |------------|------------|
-| signal (orange / white) | **GPIO4** on the ESP32 |
+| signal (orange / white) | **GPIO4** on the ESP32 (see pinout above) |
 | power (red) | **+5V** of the external supply |
 | ground (brown / black) | **common ground** — tie the supply ground *and* the ESP32 GND together |
 
